@@ -75,6 +75,12 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
 #send{flex:1;min-height:54px;font-size:18px;font-weight:700;background:var(--kakao);color:var(--kakao-ink);border-color:var(--kakao)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:488px;margin:0 auto;background:var(--ink);color:var(--board);border-radius:10px;padding:12px 14px;font-size:15px;text-align:center}
 #toast[hidden]{display:none}
+#noshare{margin-top:10px;padding:12px;border:2px solid var(--marker);border-radius:10px;background:var(--tile)}
+#noshare[hidden]{display:none}
+#noshare p{margin:6px 0 0}
+#noshare button{background:var(--board)}
+#url-box{width:100%;margin-top:8px;font:400 14px var(--body);color:var(--ink);background:var(--board);border:1px solid var(--line);border-radius:8px;padding:10px}
+#open-out:not([hidden]){background:var(--kakao);color:var(--kakao-ink);border-color:var(--kakao);font-weight:700}
 </style>
 </head>
 <body>
@@ -83,6 +89,21 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
     <h1>박스 재고</h1>
   </header>
   <div class="view">
+  <div id="noshare" hidden>
+    <strong>이 화면에서는 카톡이 바로 안 열립니다</strong>
+    <p id="noshare-how"></p>
+    <div class="row2">
+      <button type="button" id="open-out" hidden></button>
+      <button type="button" id="copy-url">주소 복사</button>
+    </div>
+    <div class="row2">
+      <button type="button" id="text-share" hidden>글로 바로 보내기</button>
+      <button type="button" id="save-img">표 이미지 저장</button>
+    </div>
+    <input type="text" id="url-box" readonly hidden aria-label="이 페이지 주소">
+    <p class="help">다른 브라우저로 열면 여기에 넣은 숫자는 옮겨지지 않습니다. 옮긴 뒤에 입력하세요.</p>
+    <p class="help" id="noshare-info"></p>
+  </div>
   <div class="datebar">
     <input type="date" id="date" aria-label="재고 날짜">
     <button type="button" id="fill">직전 값 채우기</button>
@@ -161,18 +182,91 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
     document.getElementById("cmp-title").scrollIntoView({behavior:"smooth", block:"start"});
   }
   document.getElementById("tocompare").addEventListener("click", showSheet);
+
+  // ── 일반 웹 주소에서 카톡 바로 보내기가 안 되는 브라우저(카톡·네이버 앱 안 등) 안내 ──
+  var ua = navigator.userAgent;
+  var isAndroid = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
+  function browserName(){
+    if (/KAKAOTALK/i.test(ua)) return "카카오톡 안 브라우저";
+    if (/NAVER\(inapp/i.test(ua)) return "네이버 앱";
+    if (/SamsungBrowser/i.test(ua)) return "삼성 인터넷";
+    if (/; wv\)|Instagram|FBAN|FBAV| Line\//i.test(ua) || (isIOS && !/Safari/.test(ua))) return "앱 안 브라우저";
+    if (/EdgA|EdgiOS|Edg\//.test(ua)) return "Edge";
+    if (/Firefox|FxiOS/.test(ua)) return "Firefox";
+    if (/CriOS|Chrome/.test(ua)) return "Chrome";
+    if (/Safari/.test(ua)) return "Safari";
+    return "알 수 없는 브라우저";
+  }
+  function canShareFile(){
+    try { return !!(navigator.share && navigator.canShare && navigator.canShare({files: [new File(["x"], "a.png", {type: "image/png"})]})); }
+    catch(e){ return false; }
+  }
+  function pageUrl(){ return location.protocol + "//" + location.host + location.pathname; }
+  function imageName(){ return "box-" + $date.value + ".png"; }
+  function showNoShare(reason){
+    var name = browserName(), out = document.getElementById("open-out"), how;
+    var inKakao = name === "카카오톡 안 브라우저";
+    out.hidden = true;
+    if (isAndroid && name !== "Chrome") {
+      how = "Chrome에서 열기를 누른 뒤, 새 화면에서 보내세요.";
+      out.textContent = "Chrome에서 열기"; out.hidden = false;
+    } else if (isIOS && inKakao) {
+      how = "Safari에서 열기를 누른 뒤, 새 화면에서 보내세요.";
+      out.textContent = "Safari에서 열기"; out.hidden = false;
+    } else if (isIOS && name !== "Safari") {
+      how = "주소 복사를 누르고, Safari 주소창에 붙여넣어 여세요.";
+    } else {
+      how = "표 이미지 저장을 누른 뒤, 카톡 방에서 사진으로 보내세요.";
+    }
+    document.getElementById("noshare-how").textContent = how;
+    document.getElementById("text-share").hidden = !navigator.share;
+    document.getElementById("noshare-info").textContent =
+      "지금 화면: " + name + " · 파일 공유: " + (canShareFile() ? "됨" : "안 됨") + (reason ? " · " + reason : "");
+    document.getElementById("noshare").hidden = false;
+  }
+  document.getElementById("open-out").addEventListener("click", function(){
+    location.href = isAndroid
+      ? "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.android.chrome;end"
+      : "kakaotalk://web/openExternal?url=" + encodeURIComponent(pageUrl());
+  });
+  document.getElementById("copy-url").addEventListener("click", function(){
+    var box = document.getElementById("url-box");
+    box.value = pageUrl(); box.hidden = false;
+    copyText(box.value, box, "주소를 복사했습니다.");
+  });
+  document.getElementById("text-share").addEventListener("click", function(){
+    navigator.share({text: message()}).catch(function(e){
+      if (!e || e.name !== "AbortError") toast("글 보내기도 안 됩니다. 아래 '표 대신 글로 보내기'에서 복사하세요.");
+    });
+  });
+  document.getElementById("save-img").addEventListener("click", function(){
+    var url = drawSheet();
+    if (!url) { toast("오늘 숫자를 먼저 넣어 주세요."); return; }
+    var a = document.createElement("a"), href = URL.createObjectURL(toBlob(url));
+    a.href = href; a.download = imageName();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(href); }, 30000);
+    toast("저장이 안 되면 아래 표를 길게 눌러 저장하세요.");
+  });
+
   document.getElementById("send").addEventListener("click", function(){
     var url = drawSheet();
     if (!url) { toast("오늘 숫자를 먼저 넣어 주세요."); return; }
     renderSheet();
     function manual(){ showSheet(); toast("표를 길게 눌러 저장하거나 카톡으로 공유하세요."); }
-    var name = "box-" + $date.value + ".png";
+    function blocked(reason){
+      if (window.claude) { manual(); return; }
+      showNoShare(reason);
+      window.scrollTo({top: 0, behavior: "smooth"});
+      toast("카톡이 바로 안 열리는 화면입니다. 위 안내를 눌러 주세요.");
+    }
+    var name = imageName();
     if (!downloads) {
       // Claude 밖(일반 웹 주소)에서는 휴대폰 공유창을 바로 연다
       var file = new File([toBlob(url)], name, {type: "image/png"});
       if (navigator.canShare && navigator.canShare({files: [file]})) {
-        navigator.share({files: [file]}).catch(function(e){ if (!e || e.name !== "AbortError") manual(); });
-      } else manual();
+        navigator.share({files: [file]}).catch(function(e){ if (!e || e.name !== "AbortError") blocked(e && e.name); });
+      } else blocked();
       return;
     }
     downloads.save({filename: name, data: toBlob(url)}).then(function(){
@@ -680,6 +774,8 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
 
   buildGrid();
   render();
+  // 숫자를 넣기 전에 미리 알려 준다
+  if (!window.claude && (isAndroid || isIOS) && !canShareFile()) showNoShare();
 
   (async function connect(){
     if (!window.claude || !window.claude.use) { goOffline(); return; }
