@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>박스 재고</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="박스 재고">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+<style>
+/* 4칸 격자, 아래 고정 버튼 */
+:root{
+  --board:#f3f5f4; --tile:#ffffff; --ink:#1c2226; --muted:#667077; --line:#d6dcd9;
+  --marker:#c4232b; --down:#1b5cb8; --kakao:#fee500; --kakao-ink:#191600;
+  --display:"Nanum Pen Script","IBM Plex Sans KR",cursive;
+  --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --board:#15191b; --tile:#1f2427; --ink:#e9edee; --muted:#9aa4a9; --line:#343b3f;
+    --marker:#ff7b80; --down:#82b4ff; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --board:#15191b; --tile:#1f2427; --ink:#e9edee; --muted:#9aa4a9; --line:#343b3f;
+  --marker:#ff7b80; --down:#82b4ff; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--board);color:var(--ink);font-family:var(--body);-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom))}
+h1{font-family:var(--display);font-weight:400;font-size:40px;line-height:1.1;margin:0}
+.datebar{display:flex;align-items:center;gap:8px;margin:8px 0 0}
+.datebar input{flex:1;min-width:0;font:700 20px var(--body);color:var(--marker);background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:46px}
+button{font:600 15px var(--body);color:var(--ink);background:var(--tile);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:8px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--marker);outline-offset:1px}
+.status{font-size:13px;color:var(--muted);margin:8px 0 0;min-height:20px}
+.help{font-size:13px;color:var(--muted);margin:4px 0 0}
+h2{font-size:16px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cell{display:flex;flex-direction:column;align-items:stretch;background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:6px 3px 3px;text-align:center}
+.cell span.name{font-size:14px;font-weight:600;line-height:1.25;word-break:break-all;letter-spacing:-.02em}
+.cell input{width:100%;min-width:0;border:0;background:transparent;text-align:center;color:var(--marker);font:700 26px var(--body);font-variant-numeric:tabular-nums;padding:4px 0;border-radius:6px}
+.cell small{font-size:11px;color:var(--muted);min-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell.filled{border-color:var(--marker)}
+.tools{display:flex;justify-content:flex-end;margin-top:8px}
+body.editing .view{display:none}
+.erow{display:flex;gap:6px;margin-top:6px}
+.erow input{flex:1;min-width:0;font:600 17px var(--body);color:var(--ink);background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:46px}
+.erow.group{margin-top:22px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.erow button{min-width:42px;padding:8px 6px}
+.erow .del{min-width:56px}
+.erow .del.armed{background:var(--marker);border-color:var(--marker);color:var(--board)}
+.add{width:100%;margin-top:6px;border-style:dashed}
+.row2{display:flex;gap:8px;margin-top:8px}
+.row2 button{flex:1}
+.editbar button{flex:1;min-height:54px;font-size:17px}
+#edit-save{background:var(--ink);border-color:var(--ink);color:var(--board);font-weight:700}
+textarea{width:100%;margin-top:8px;font:400 15px/1.5 var(--body);color:var(--ink);background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:12px;resize:vertical}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--board);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar div{max-width:488px;margin:0 auto;display:flex;gap:8px}
+#tocompare{min-height:54px;white-space:nowrap}
+.cell small.up{color:var(--marker);font-weight:700}
+.cell small.down{color:var(--down);font-weight:700}
+.opt{display:flex;align-items:center;gap:8px;font-size:15px;min-height:40px}
+.opt input{width:20px;height:20px}
+#sheet{display:block;width:100%;height:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px}
+#sheet[hidden]{display:none}
+details{margin-top:14px}
+summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;cursor:pointer}
+#copy{width:100%;margin-top:8px}
+#cmp-title{scroll-margin-top:12px}
+#send{flex:1;min-height:54px;font-size:18px;font-weight:700;background:var(--kakao);color:var(--kakao-ink);border-color:var(--kakao)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:488px;margin:0 auto;background:var(--ink);color:var(--board);border-radius:10px;padding:12px 14px;font-size:15px;text-align:center}
+#toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <header style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+    <h1>박스 재고</h1>
+  </header>
+  <div class="view">
+  <div class="datebar">
+    <input type="date" id="date" aria-label="재고 날짜">
+    <button type="button" id="fill">직전 값 채우기</button>
+  </div>
+  <p class="status" id="status" role="status">저장된 재고를 불러오는 중…</p>
+  <p class="help">없는 품목은 0을 넣으면 X로 표시됩니다. 비워 둔 칸은 카톡 표에서 빠집니다.</p>
+  <div class="tools"><button type="button" id="edit">품목 추가 · 수정</button></div>
+  <div id="sections"></div>
+  <h2 id="cmp-title">카톡에 보낼 비교표</h2>
+  <label class="opt"><input type="checkbox" id="withdiff" checked> 직전과 비교해서 보여주기</label>
+  <p class="help" id="cmp-summary"></p>
+  <img id="sheet" alt="카톡에 보낼 재고 비교표" hidden>
+  <p class="help">표를 길게 누르면 저장하거나 공유할 수 있습니다.</p>
+  <details>
+    <summary>표 대신 글로 보내기</summary>
+    <textarea id="preview" readonly rows="14" aria-label="카톡에 붙여넣을 글"></textarea>
+    <button type="button" id="copy">글 복사</button>
+  </details>
+  </div>
+  <div id="editor" hidden>
+    <h2>품목 추가 · 수정</h2>
+    <p class="help">이름을 고쳐도 지난 기록은 이어집니다. 삭제하면 화면에서만 빠지고 지난 숫자는 지워지지 않습니다.</p>
+    <div id="edit-list"></div>
+    <div class="row2"><button type="button" id="add-group">+ 묶음 추가</button></div>
+    <details id="bulk">
+      <summary>품목표 한꺼번에 넣기 · 복사</summary>
+      <p class="help">[묶음 이름] 다음 줄에 품목을 쉼표로 나눠 적습니다.</p>
+      <textarea id="bulk-text" rows="10" aria-label="품목표"></textarea>
+      <div class="row2"><button type="button" id="bulk-copy">품목표 복사</button><button type="button" id="bulk-apply">이 내용으로 바꾸기</button></div>
+    </details>
+  </div>
+</main>
+<div class="bar view"><div><button type="button" id="tocompare">비교 보기</button><button type="button" id="send">카톡으로 보내기</button></div></div>
+<div class="bar editbar" id="editbar" hidden><div><button type="button" id="edit-cancel">취소</button><button type="button" id="edit-save">편집 완료</button></div></div>
+<div id="toast" role="alert" hidden></div>
+
+<script>
+(function(){
+  var TITLE = "박스 재고";
+  // 처음 품목표. id는 저장 데이터의 키이므로 바꾸지 말 것
+  var DEFAULTS = [];
+  var ITEMS_KEY = "box-items-v1";
+  var config = loadConfig() || {updatedAt: 0, sections: DEFAULTS.map(function(s){
+    return {title: s.title, items: s.items.map(function(i){ return {id: i[0], name: i[1]}; })};
+  })};
+  var SECTIONS = config.sections, IDS = [], order = [], draft = null;
+  var configSynced = false, configWriting = false;
+
+  var PENDING_KEY = "box-pending-v1";
+  var DAYS = "일월화수목금토";
+  var records = {};                 // 날짜 -> {id: 값} (서버에 저장된 것)
+  var pending = loadPending();      // 날짜 -> {id: 값} (아직 서버에 못 올린 것)
+  var db = null, synced = false, writing = false, timer = null, saveError = false, offline = false;
+  var dateChosen = false, filled = null, toastTimer = null;
+  var inputs = {}, hints = {}, cells = {};
+
+  var $date = document.getElementById("date"), $status = document.getElementById("status"),
+      $preview = document.getElementById("preview"), $fill = document.getElementById("fill"),
+      $toast = document.getElementById("toast"), $withdiff = document.getElementById("withdiff");
+
+  var DIFF_KEY = "box-withdiff";
+  try { $withdiff.checked = localStorage.getItem(DIFF_KEY) !== "no"; } catch(e){}
+  $withdiff.addEventListener("change", function(){
+    try { localStorage.setItem(DIFF_KEY, $withdiff.checked ? "yes" : "no"); } catch(e){}
+    render();
+  });
+
+  var downloads = null, sheetTimer = null;
+  function showSheet(){
+    document.getElementById("cmp-title").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+  document.getElementById("tocompare").addEventListener("click", showSheet);
+  document.getElementById("send").addEventListener("click", function(){
+    var url = drawSheet();
+    if (!url) { toast("오늘 숫자를 먼저 넣어 주세요."); return; }
+    renderSheet();
+    function manual(){ showSheet(); toast("표를 길게 눌러 저장하거나 카톡으로 공유하세요."); }
+    var name = "box-" + $date.value + ".png";
+    if (!downloads) {
+      // Claude 밖(일반 웹 주소)에서는 휴대폰 공유창을 바로 연다
+      var file = new File([toBlob(url)], name, {type: "image/png"});
+      if (navigator.canShare && navigator.canShare({files: [file]})) {
+        navigator.share({files: [file]}).catch(function(e){ if (!e || e.name !== "AbortError") manual(); });
+      } else manual();
+      return;
+    }
+    downloads.save({filename: name, data: toBlob(url)}).then(function(){
+      toast("표를 내보냈습니다. 카톡이 바로 안 뜨면 카톡 방에서 사진이나 파일로 첨부하세요.");
+    }, function(e){
+      if (!e || e.code !== "declined") manual();
+    });
+  });
+
+  function loadPending(){
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY)) || {}; } catch(e){ return {}; }
+  }
+  function storePending(){
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch(e){}
+  }
+  function today(){
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function shortDate(key){
+    var p = key.split("-").map(Number);
+    return p[1] + "/" + p[2] + "(" + DAYS[new Date(p[0], p[1]-1, p[2]).getDay()] + ")";
+  }
+  function counts(date){
+    return Object.assign({}, records[date], pending[date]);
+  }
+  function has(v){ return typeof v === "string" && v !== ""; }
+  function shown(v){ return v === "0" ? "X" : (v || ""); }
+
+  function previousDate(date){
+    var all = Object.keys(records).concat(Object.keys(pending));
+    return all.filter(function(d){
+      if (d >= date) return false;
+      var c = counts(d);
+      return IDS.some(function(id){ return has(c[id]); });
+    }).sort().pop();
+  }
+
+  // 두 날짜 모두 입력된 품목만 증감을 계산한다. 아니면 null
+  function delta(now, before){
+    return has(now) && has(before) ? Number(now) - Number(before) : null;
+  }
+  function arrow(d){ return (d > 0 ? "▲" : "▼") + Math.abs(d); }
+
+  function message(){
+    var date = $date.value, c = counts(date), out = ["■ " + TITLE + " " + shortDate(date)];
+    var prevKey = $withdiff.checked ? previousDate(date) : null, prev = prevKey ? counts(prevKey) : {};
+    if (prevKey) out.push("(▲▼는 " + shortDate(prevKey) + " 대비)");
+    SECTIONS.forEach(function(s){
+      var lines = s.items.filter(function(i){ return has(c[i.id]); })
+        .map(function(i){
+          var d = delta(c[i.id], prev[i.id]);
+          return i.name + "  " + shown(c[i.id]) + (d ? " (" + arrow(d) + ")" : "");
+        });
+      if (lines.length) out.push("", "[" + s.title + "]", lines.join("\n"));
+    });
+    if (!IDS.some(function(id){ return has(c[id]); })) out.push("", "(입력한 재고가 없습니다)");
+    return out.join("\n");
+  }
+
+  function renderSummary(c, prevKey, prev){
+    var up = 0, down = 0, missing = 0, text;
+    IDS.forEach(function(id){
+      var d = delta(c[id], prev[id]);
+      if (d > 0) up++;
+      if (d < 0) down++;
+      if (has(prev[id]) && !has(c[id])) missing++;
+    });
+    if (!IDS.some(function(id){ return has(c[id]); })) text = "오늘 숫자를 넣으면 표가 만들어집니다.";
+    else if (!$withdiff.checked) text = "오늘 수량만 담았습니다.";
+    else if (!prevKey) text = "비교할 이전 기록이 없어 오늘 수량만 담았습니다.";
+    else text = shortDate(prevKey) + " 대비 늘어난 품목 " + up + "개, 줄어든 품목 " + down + "개"
+      + (missing ? " · 직전에 있던 " + missing + "개 품목은 아직 안 넣었습니다." : "");
+    document.getElementById("cmp-summary").textContent = text;
+  }
+
+  // 카톡에 보낼 표 이미지(data URL). 오늘 적은 품목만 담고, 하나도 없으면 null
+  function drawSheet(){
+    var date = $date.value, c = counts(date);
+    var prevKey = $withdiff.checked ? previousDate(date) : null, prev = prevKey ? counts(prevKey) : {};
+    var groups = SECTIONS.map(function(s){
+      return {title: s.title, items: s.items.filter(function(i){ return has(c[i.id]); })};
+    }).filter(function(g){ return g.items.length; });
+    if (!groups.length) return null;
+
+    // 두 단의 높이가 가장 비슷해지는 곳에서 나눈다
+    function lines(list){ return list.reduce(function(n, g){ return n + g.items.length + 1; }, 0); }
+    var split = groups.length, best = lines(groups);
+    for (var k = 1; k < groups.length; k++) {
+      var tall = Math.max(lines(groups.slice(0, k)), lines(groups.slice(k)));
+      if (tall < best) { best = tall; split = k; }
+    }
+    var cols = [groups.slice(0, split)];
+    if (split < groups.length) cols.push(groups.slice(split));
+
+    var W = cols.length === 2 ? 940 : 480;
+    var H = 130 + Math.max.apply(null, cols.map(function(col){
+      return 36 + col.reduce(function(n, g){ return n + 46 + g.items.length * 44; }, 0);
+    }));
+    var canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext("2d");
+    function write(t, x, y, font, color, align, max){
+      ctx.font = font + ' "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+      ctx.fillStyle = color; ctx.textAlign = align || "left";
+      if (max) ctx.fillText(t, x, y, max); else ctx.fillText(t, x, y);
+    }
+    function box(x, y, w, h, color){ ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+
+    box(0, 0, W, H, "#ffffff");
+    ctx.textBaseline = "middle";
+    write(TITLE + " " + shortDate(date), 20, 44, "700 36px", "#111111", "left", W - 40);
+    write(prevKey ? "직전 " + shortDate(prevKey) + " 대비 · 단위 박스" : "단위 박스", 20, 86, "400 22px", "#666666");
+
+    cols.forEach(function(col, n){
+      var x = 20 + n * 460, y = 110;
+      write("품목", x + 12, y + 18, "600 20px", "#666666");
+      if (prevKey) {
+        write("직전", x + 220, y + 18, "600 20px", "#666666", "center");
+        write("오늘", x + 312, y + 18, "600 20px", "#666666", "center");
+        write("증감", x + 428, y + 18, "600 20px", "#666666", "right");
+      } else write("재고", x + 428, y + 18, "600 20px", "#666666", "right");
+      y += 36;
+
+      col.forEach(function(group){
+        var sum = 0, diff = 0;
+        group.items.forEach(function(i){
+          sum += Number(c[i.id]);
+          diff += delta(c[i.id], prev[i.id]) || 0;
+        });
+        box(x, y + 4, 440, 40, "#1c2226");
+        write(group.title, x + 12, y + 25, "700 24px", "#ffffff", "left", 230);
+        write(sum + "박스" + (diff ? "  " + arrow(diff) : ""), x + 428, y + 25, "700 22px", "#ffffff", "right");
+        y += 46;
+
+        group.items.forEach(function(i, r){
+          var id = i.id, d = delta(c[id], prev[id]), mid = y + 23;
+          if (r % 2) box(x, y, 440, 44, "#f1f3f2");
+          box(x, y + 43, 440, 1, "#d6dcd9");
+          write(i.name, x + 12, mid, "600 26px", "#111111", "left", prevKey ? 170 : 300);
+          if (prevKey) {
+            write(has(prev[id]) ? shown(prev[id]) : "-", x + 220, mid, "400 26px", "#777777", "center");
+            write(shown(c[id]), x + 312, mid, "700 30px", "#111111", "center");
+            if (d !== null) write(d ? arrow(d) : "-", x + 428, mid, "700 26px", d > 0 ? "#c4232b" : d < 0 ? "#1b5cb8" : "#999999", "right");
+          } else write(shown(c[id]), x + 428, mid, "700 30px", "#111111", "right");
+          y += 44;
+        });
+      });
+    });
+    return canvas.toDataURL("image/png");
+  }
+
+  function renderSheet(){
+    var url = drawSheet(), img = document.getElementById("sheet");
+    img.hidden = !url;
+    if (url) img.src = url;
+  }
+  // 글자를 칠 때마다 그리지 않도록 잠시 모았다가 그린다
+  function scheduleSheet(){
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(renderSheet, 300);
+  }
+
+  function toBlob(url){
+    var bin = atob(url.split(",")[1]), bytes = new Uint8Array(bin.length);
+    for (var n = 0; n < bin.length; n++) bytes[n] = bin.charCodeAt(n);
+    return new Blob([bytes], {type: "image/png"});
+  }
+
+  function render(){
+    var date = $date.value, c = counts(date), prevKey = previousDate(date), prev = prevKey ? counts(prevKey) : {};
+    IDS.forEach(function(id){
+      var v = c[id] || "";
+      // 입력 중인 칸은 건드리지 않는다
+      if (document.activeElement !== inputs[id]) inputs[id].value = shown(v);
+      cells[id].classList.toggle("filled", has(v));
+      var d = delta(v, prev[id]);
+      hints[id].textContent = !has(prev[id]) ? "" : d ? arrow(d) + " (" + shown(prev[id]) + ")" : "직전 " + shown(prev[id]);
+      hints[id].className = d ? (d > 0 ? "up" : "down") : "";
+    });
+    renderSummary(c, prevKey, prev);
+    scheduleSheet();
+    $preview.value = message();
+    $fill.textContent = filled && filled.date === date ? "채우기 되돌리기" : "직전 값 채우기";
+    renderStatus();
+  }
+
+  function renderStatus(){
+    var dirty = Object.keys(pending).length > 0, text;
+    var prevKey = previousDate($date.value);
+    if (saveError) text = "저장하지 못했습니다. 입력한 값은 이 휴대폰에 남아 있고, 다음 입력 때 다시 저장합니다.";
+    else if (offline) text = "이 화면에서는 이 휴대폰에만 저장됩니다.";
+    else if (!synced) text = "저장된 재고를 불러오는 중…";
+    else if (dirty || writing) text = "저장 중…";
+    else text = "저장됨" + (prevKey ? " · 직전 기록 " + shortDate(prevKey) : "");
+    $status.textContent = text;
+  }
+
+  function change(id, value){
+    var date = $date.value;
+    (pending[date] = pending[date] || {})[id] = value;
+    storePending();
+    saveError = false;
+    schedule();
+  }
+
+  function schedule(){
+    clearTimeout(timer);
+    timer = setTimeout(flush, 800);
+  }
+
+  async function flush(){
+    if (!db || !synced || writing) return;
+    var date = Object.keys(pending)[0];
+    if (!date) { renderStatus(); return; }
+    var batch = Object.assign({}, pending[date]), ok = false;
+    writing = true; renderStatus();
+    try {
+      var ref = db.doc("stock/" + date);
+      var snap = await ref.get();
+      if (snap.exists) await ref.update({counts: batch});
+      else await ref.set({date: date, counts: batch});
+      records[date] = Object.assign({}, records[date], batch);
+      Object.keys(batch).forEach(function(id){
+        if (pending[date] && pending[date][id] === batch[id]) delete pending[date][id];
+      });
+      if (pending[date] && !Object.keys(pending[date]).length) delete pending[date];
+      storePending();
+      ok = true;
+    } catch(e) {
+      saveError = true;
+    }
+    writing = false;
+    render();
+    if (ok && Object.keys(pending).length) schedule();
+  }
+
+  function toast(text){
+    $toast.textContent = text;
+    $toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ $toast.hidden = true; }, 4000);
+  }
+
+  // 화면 만들기
+  function buildGrid(){
+  var holder = document.getElementById("sections");
+  holder.textContent = "";
+  inputs = {}; hints = {}; cells = {}; order = []; IDS = [];
+  SECTIONS.forEach(function(s){
+    var h = document.createElement("h2"); h.textContent = s.title;
+    var grid = document.createElement("div"); grid.className = "grid";
+    s.items.forEach(function(item){
+      var id = item.id;
+      IDS.push(id);
+      var cell = document.createElement("label"); cell.className = "cell";
+      var name = document.createElement("span"); name.className = "name"; name.textContent = item.name;
+      var input = document.createElement("input");
+      input.id = "n-" + id; input.type = "text"; input.inputMode = "numeric"; input.autocomplete = "off";
+      input.setAttribute("enterkeyhint","next");
+      input.setAttribute("aria-label", s.title + " " + item.name + " 박스 수");
+      var hint = document.createElement("small");
+      input.addEventListener("input", function(){
+        var v = input.value.replace(/\D/g,"").slice(0,4).replace(/^0+(?=\d)/,"");
+        input.value = v;
+        filled = null;
+        change(id, v);
+        render();
+      });
+      input.addEventListener("focus", function(){ setTimeout(function(){ input.select(); }, 0); });
+      input.addEventListener("blur", function(){ setTimeout(render, 0); });
+      input.addEventListener("keydown", function(e){
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        var next = order[order.indexOf(input) + 1];
+        if (next) next.focus(); else input.blur();
+      });
+      cell.append(name, input, hint);
+      grid.append(cell);
+      inputs[id] = input; hints[id] = hint; cells[id] = cell; order.push(input);
+    });
+    holder.append(h, grid);
+  });
+  if (!IDS.length) {
+    var empty = document.createElement("p"); empty.className = "help";
+    empty.textContent = "품목 추가 · 수정 → 품목표 한꺼번에 넣기에서 품목을 붙여넣으세요.";
+    holder.append(empty);
+  }
+  }
+
+  // 품목표 저장
+  function loadConfig(){
+    try {
+      var saved = JSON.parse(localStorage.getItem(ITEMS_KEY));
+      return saved && Array.isArray(saved.sections) ? saved : null;
+    } catch(e){ return null; }
+  }
+  function storeConfig(){
+    try { localStorage.setItem(ITEMS_KEY, JSON.stringify(config)); } catch(e){}
+  }
+  function applyConfig(){
+    var active = document.activeElement;
+    // 숫자를 넣는 중이면 그 칸을 벗어난 뒤에 바꾼다
+    if (active && document.getElementById("sections").contains(active)) {
+      active.addEventListener("blur", function(){ setTimeout(applyConfig, 0); }, {once: true});
+      return;
+    }
+    SECTIONS = config.sections;
+    filled = null;
+    buildGrid();
+    render();
+  }
+  async function pushConfig(){
+    if (!db || !configSynced || configWriting) return;
+    var sent = config;
+    configWriting = true;
+    try { await db.doc("config/items").set(sent); }
+    catch(e) { configWriting = false; toast("품목표를 서버에 저장하지 못했습니다. 이 휴대폰에는 저장됐습니다."); return; }
+    configWriting = false;
+    if (config !== sent) pushConfig();
+  }
+
+  // 품목 편집 화면
+  function newId(){ return "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+  function copyOf(sections){ return JSON.parse(JSON.stringify(sections)); }
+
+  function button(text, label, onClick){
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = text;
+    if (label) b.setAttribute("aria-label", label);
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  // 이름 칸 + 위/아래/삭제
+  function editRow(list, index, key, label, max){
+    var entry = list[index], row = document.createElement("div");
+    row.className = "erow" + (key === "title" ? " group" : "");
+    var input = document.createElement("input");
+    input.type = "text"; input.value = entry[key]; input.maxLength = max;
+    input.placeholder = label; input.setAttribute("aria-label", label);
+    input.addEventListener("input", function(){ entry[key] = input.value; });
+    function move(step){
+      var to = index + step;
+      if (to < 0 || to >= list.length) return;
+      list.splice(to, 0, list.splice(index, 1)[0]);
+      renderEditor();
+    }
+    var del = button("삭제", label + " 삭제", function(){
+      if (!del.classList.contains("armed")) {
+        del.classList.add("armed"); del.textContent = "확인";
+        setTimeout(function(){ del.classList.remove("armed"); del.textContent = "삭제"; }, 3000);
+        return;
+      }
+      list.splice(index, 1);
+      renderEditor();
+    });
+    del.className = "del";
+    row.append(input, button("▲", label + " 위로", function(){ move(-1); }), button("▼", label + " 아래로", function(){ move(1); }), del);
+    return row;
+  }
+  function renderEditor(){
+    var holder = document.getElementById("edit-list");
+    holder.textContent = "";
+    draft.forEach(function(s, n){
+      holder.append(editRow(draft, n, "title", "묶음 이름", 14));
+      s.items.forEach(function(item, k){ holder.append(editRow(s.items, k, "name", "품목 이름", 8)); });
+      var add = button("+ 품목 추가", s.title + "에 품목 추가", function(){
+        s.items.push({id: newId(), name: ""});
+        renderEditor();
+        var names = holder.querySelectorAll('input[aria-label="품목 이름"]'), at = -1;
+        for (var j = 0; j <= n; j++) at += draft[j].items.length;
+        if (names[at]) names[at].focus();
+      });
+      add.className = "add";
+      holder.append(add);
+    });
+  }
+  function cleaned(sections){
+    return sections.map(function(s){
+      return {title: s.title.trim() || "품목", items: s.items.filter(function(i){ return i.name.trim(); })
+        .map(function(i){ return {id: i.id, name: i.name.trim()}; })};
+    }).filter(function(s){ return s.items.length; });
+  }
+  function toText(sections){
+    return sections.map(function(s){
+      return "[" + s.title + "]\n" + s.items.map(function(i){ return i.name; }).join(", ");
+    }).join("\n");
+  }
+  // 같은 묶음의 같은 이름은 id를 이어받아 지난 기록이 유지된다
+  function fromText(text, base){
+    var known = {}, out = [], group = null;
+    base.forEach(function(s){ s.items.forEach(function(i){
+      var key = s.title + "|" + i.name;
+      (known[key] = known[key] || []).push(i.id);
+    }); });
+    text.split(/\r?\n/).forEach(function(line){
+      line = line.trim();
+      if (!line) return;
+      var head = line.match(/^\[(.+)\]$/);
+      if (head) { group = {title: head[1].trim().slice(0,14), items: []}; out.push(group); return; }
+      if (!group) { group = {title: "품목", items: []}; out.push(group); }
+      line.split(/[,，]/).forEach(function(name){
+        name = name.trim().slice(0,8);
+        if (!name) return;
+        var ids = known[group.title + "|" + name];
+        group.items.push({id: ids && ids.length ? ids.shift() : newId(), name: name});
+      });
+    });
+    return out;
+  }
+  function setEditing(on){
+    document.body.classList.toggle("editing", on);
+    document.getElementById("editor").hidden = !on;
+    document.getElementById("editbar").hidden = !on;
+    window.scrollTo(0, 0);
+  }
+  document.getElementById("edit").addEventListener("click", function(){
+    draft = copyOf(SECTIONS);
+    document.getElementById("bulk").open = false;
+    renderEditor();
+    setEditing(true);
+  });
+  document.getElementById("edit-cancel").addEventListener("click", function(){ draft = null; setEditing(false); });
+  document.getElementById("edit-save").addEventListener("click", function(){
+    config = {updatedAt: Date.now(), sections: cleaned(draft)};
+    draft = null;
+    storeConfig();
+    setEditing(false);
+    applyConfig();
+    pushConfig();
+    toast("품목을 저장했습니다.");
+  });
+  document.getElementById("add-group").addEventListener("click", function(){
+    draft.push({title: "", items: [{id: newId(), name: ""}]});
+    renderEditor();
+    var names = document.querySelectorAll('#edit-list input[aria-label="묶음 이름"]');
+    names[names.length - 1].focus();
+  });
+  document.getElementById("bulk").addEventListener("toggle", function(){
+    if (this.open && draft) document.getElementById("bulk-text").value = toText(cleaned(draft));
+  });
+  document.getElementById("bulk-copy").addEventListener("click", function(){
+    var box = document.getElementById("bulk-text");
+    copyText(box.value, box, "품목표를 복사했습니다.");
+  });
+  document.getElementById("bulk-apply").addEventListener("click", function(){
+    var next = fromText(document.getElementById("bulk-text").value, draft);
+    if (!cleaned(next).length) { toast("넣을 품목이 없습니다."); return; }
+    draft = next;
+    renderEditor();
+    toast("목록을 바꿨습니다. 편집 완료를 눌러야 저장됩니다.");
+  });
+
+  $date.value = today();
+  $date.addEventListener("change", function(){
+    if (!$date.value) $date.value = today();
+    dateChosen = $date.value !== today();
+    render();
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible" && !dateChosen && $date.value !== today()) {
+      if (document.activeElement) document.activeElement.blur();
+      $date.value = today(); render();
+    }
+  });
+
+  $fill.addEventListener("click", function(){
+    var date = $date.value;
+    if (filled && filled.date === date) {
+      filled.ids.forEach(function(id){ change(id, ""); });
+      filled = null; render(); return;
+    }
+    var prevKey = previousDate(date);
+    if (!prevKey) { toast("이전 날짜에 저장된 재고가 없습니다."); return; }
+    var prev = counts(prevKey), now = counts(date);
+    var ids = IDS.filter(function(id){ return has(prev[id]) && !has(now[id]); });
+    if (!ids.length) { toast("채울 빈칸이 없습니다."); return; }
+    ids.forEach(function(id){ change(id, prev[id]); });
+    filled = {date: date, ids: ids};
+    render();
+    toast(shortDate(prevKey) + " 값을 빈칸 " + ids.length + "개에 채웠습니다. 바뀐 것만 고치세요.");
+  });
+
+  function copyText(text, box, okMessage){
+    function done(){ toast(okMessage); }
+    function fallback(){
+      box.focus(); box.select(); box.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch(e){}
+      if (ok) done();
+      else { box.scrollIntoView({block:"center"}); toast("자동 복사가 안 됩니다. 선택된 글을 길게 눌러 복사하세요."); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  document.getElementById("copy").addEventListener("click", function(){
+    var text = message();
+    $preview.value = text;
+    copyText(text, $preview, "복사했습니다. 카톡 방 입력칸을 길게 눌러 붙여넣기 하세요.");
+  });
+
+  function goOffline(){
+    offline = true; renderStatus();
+  }
+
+  buildGrid();
+  render();
+
+  (async function connect(){
+    if (!window.claude || !window.claude.use) { goOffline(); return; }
+    window.claude.use("downloads").then(function(d){ downloads = d; });
+    var slow = setTimeout(function(){
+      if (!synced) { $status.textContent = "저장된 재고에 아직 연결하지 못했습니다. 입력한 값은 이 휴대폰에 남습니다."; }
+    }, 10000);
+    db = await window.claude.use("db");
+    if (!db) { clearTimeout(slow); goOffline(); return; }
+    db.doc("config/items").onSnapshot(function(snap){
+      if (snap.metadata.fromCache) return;
+      configSynced = true;
+      var remote = snap.exists ? snap.data() : null;
+      // 더 최근에 고친 품목표를 쓴다
+      if (remote && remote.updatedAt > config.updatedAt) {
+        config = JSON.parse(JSON.stringify(remote));
+        storeConfig();
+        applyConfig();
+      } else if (config.updatedAt && (!remote || remote.updatedAt < config.updatedAt)) pushConfig();
+    }, function(){});
+    db.collection("stock").orderBy("date","desc").limit(400).onSnapshot(function(snap){
+      var next = {};
+      snap.docs.forEach(function(d){ next[d.id] = Object.assign({}, d.data().counts); });
+      records = next;
+      if (!snap.metadata.fromCache) { synced = true; offline = false; clearTimeout(slow); }
+      render();
+      if (synced && Object.keys(pending).length && !writing && !saveError) schedule();
+    }, function(){
+      clearTimeout(slow); db = null; goOffline();
+    });
+  })();
+})();
+</script>
+</body>
+</html>
