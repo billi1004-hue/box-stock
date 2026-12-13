@@ -313,12 +313,6 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
     return has(now) && has(before) ? Number(now) - Number(before) : null;
   }
   function arrow(d){ return (d > 0 ? "▲" : "▼") + Math.abs(d); }
-  // 직전 대비 증감율. 직전이 0이면 비율을 낼 수 없어 "신규"
-  function rate(d, before){
-    if (!d) return "-";
-    if (!Number(before)) return "신규";
-    return (d > 0 ? "+" : "-") + Math.abs(d / Number(before) * 100).toFixed(1) + "%";
-  }
 
   function message(){
     var date = $date.value, c = counts(date), out = ["■ " + TITLE + " " + shortDate(date)];
@@ -328,7 +322,7 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
       var lines = s.items.filter(function(i){ return has(c[i.id]); })
         .map(function(i){
           var d = delta(c[i.id], prev[i.id]);
-          return i.name + "  " + shown(c[i.id]) + (d ? " (" + arrow(d) + ", " + rate(d, prev[i.id]) + ")" : "");
+          return i.name + "  " + shown(c[i.id]) + (d ? " (" + arrow(d) + ")" : "");
         });
       if (lines.length) out.push("", "[" + s.title + "]", lines.join("\n"));
     });
@@ -394,40 +388,32 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
       var x = 20 + n * 460, y = 110;
       write("품목", x + 12, y + 18, "600 20px", "#666666");
       if (prevKey) {
-        write("직전", x + 166, y + 18, "600 20px", "#666666", "center");
-        write("오늘", x + 232, y + 18, "600 20px", "#666666", "center");
-        write("증감", x + 330, y + 18, "600 20px", "#666666", "right");
-        write("증감율", x + 428, y + 18, "600 20px", "#666666", "right");
+        write("직전", x + 220, y + 18, "600 20px", "#666666", "center");
+        write("오늘", x + 312, y + 18, "600 20px", "#666666", "center");
+        write("증감", x + 428, y + 18, "600 20px", "#666666", "right");
       } else write("재고", x + 428, y + 18, "600 20px", "#666666", "right");
       y += 36;
 
       col.forEach(function(group){
-        // 합계 증감율은 직전과 오늘 모두 적은 품목끼리만 비교한다
-        var sum = 0, diff = 0, base = 0;
+        var sum = 0, diff = 0;
         group.items.forEach(function(i){
-          var d = delta(c[i.id], prev[i.id]);
           sum += Number(c[i.id]);
-          if (d !== null) { diff += d; base += Number(prev[i.id]); }
+          diff += delta(c[i.id], prev[i.id]) || 0;
         });
         box(x, y + 4, 440, 40, "#1c2226");
-        var total = sum + "박스" + (diff ? "  " + arrow(diff) + " (" + rate(diff, base) + ")" : "");
-        write(total, x + 428, y + 25, "700 22px", "#ffffff", "right");
-        write(group.title, x + 12, y + 25, "700 24px", "#ffffff", "left", 404 - ctx.measureText(total).width);
+        write(group.title, x + 12, y + 25, "700 24px", "#ffffff", "left", 230);
+        write(sum + "박스" + (diff ? "  " + arrow(diff) : ""), x + 428, y + 25, "700 22px", "#ffffff", "right");
         y += 46;
 
         group.items.forEach(function(i, r){
           var id = i.id, d = delta(c[id], prev[id]), mid = y + 23;
           if (r % 2) box(x, y, 440, 44, "#f1f3f2");
           box(x, y + 43, 440, 1, "#d6dcd9");
-          write(i.name, x + 12, mid, "600 26px", "#111111", "left", prevKey ? 122 : 300);
+          write(i.name, x + 12, mid, "600 26px", "#111111", "left", prevKey ? 170 : 300);
           if (prevKey) {
-            write(has(prev[id]) ? shown(prev[id]) : "-", x + 166, mid, "400 26px", "#777777", "center");
-            write(shown(c[id]), x + 232, mid, "700 30px", "#111111", "center");
-            if (d !== null) {
-              var tone = d > 0 ? "#c4232b" : d < 0 ? "#1b5cb8" : "#999999";
-              write(d ? arrow(d) : "-", x + 330, mid, "700 26px", tone, "right", 68);
-              write(rate(d, prev[id]), x + 428, mid, "600 22px", tone, "right", 90);
-            }
+            write(has(prev[id]) ? shown(prev[id]) : "-", x + 220, mid, "400 26px", "#777777", "center");
+            write(shown(c[id]), x + 312, mid, "700 30px", "#111111", "center");
+            if (d !== null) write(d ? arrow(d) : "-", x + 428, mid, "700 26px", d > 0 ? "#c4232b" : d < 0 ? "#1b5cb8" : "#999999", "right");
           } else write(shown(c[id]), x + 428, mid, "700 30px", "#111111", "right");
           y += 44;
         });
