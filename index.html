@@ -123,7 +123,13 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
 (function(){
   var TITLE = "박스 재고";
   // 처음 품목표. id는 저장 데이터의 키이므로 바꾸지 말 것
-  var DEFAULTS = [];
+  var DEFAULTS = [
+    {title:"백돼지", items:[["w_baksam","박삼"],["w_ogyeop","오겹"],["w_moksal","목살"],["w_mimok","미목"],["w_mijeonji","미전지"],["w_mihuji","미후지"],["w_ansim","안심"],["w_pogalbi","포갈비"],["w_jokbal","족발"],["w_shoulder","숄더랙"]]},
+    {title:"흑돼지", items:[["b_ogyeop","흑오겹"],["b_mimok","흑미목"],["b_mijeonji","흑미전지"],["b_mihuji","흑미후지"]]},
+    {title:"난축", items:[["n_ogyeop","오겹"],["n_mimok","미목"],["n_mijeonji","미전지"],["n_mihuji","미후지"]]},
+    {title:"갈비 · 프랙 · 등심", items:[["e_galbi","갈비"],["e_baekrack","백프랙"],["e_heukrack","흑프랙"],["e_nanrack","난축프랙"],["e_skinloin","스킨등심"],["e_bakloin","박등심"]]},
+    {title:"미트박스", items:[["m_ogyeop","오겹"],["m_bakmok","박목"],["m_mimok","미목"],["m_jeonji","전지"],["m_huji","후지"],["m_loin","등심"],["m_skinloin","스킨등심"],["m_ansim","안심"],["m_b_ogyeop","흑오겹"],["m_b_mimok","흑미목"],["m_b_jeonji","흑전지"],["m_b_rack","흑프랙"],["m_b_huji","흑후지"],["m_baekrack","백프랙"],["m_frz_bone","냉동등뼈"],["m_frz_huji","냉동후지"]]}
+  ];
   var ITEMS_KEY = "box-items-v1";
   var config = loadConfig() || {updatedAt: 0, sections: DEFAULTS.map(function(s){
     return {title: s.title, items: s.items.map(function(i){ return {id: i[0], name: i[1]}; })};
@@ -461,7 +467,7 @@ summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px;c
   function loadConfig(){
     try {
       var saved = JSON.parse(localStorage.getItem(ITEMS_KEY));
-      return saved && Array.isArray(saved.sections) ? saved : null;
+      return saved && saved.sections && saved.sections.length ? saved : null;
     } catch(e){ return null; }
   }
   function storeConfig(){
